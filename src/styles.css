@@ -249,8 +249,10 @@ details.faq > div { padding-bottom: 14px; color: var(--ink-2); }
 .filter-local .field { height: 46px; font-size: 1rem; border-radius: 12px; padding-left: 42px; box-shadow: none; }
 .filter-local .s-icon { left: 14px; }
 
+[hidden] { display: none !important; }
+
 /* ---- Batch tool ---- */
-.drop { border: 2px dashed var(--line-2); border-radius: var(--radius); padding: 28px 16px; text-align: center; background: var(--card); cursor: pointer; transition: border-color .15s, background .15s; }
+.drop { display: block; border: 2px dashed var(--line-2); border-radius: var(--radius); padding: 28px 16px; text-align: center; background: var(--card); cursor: pointer; transition: border-color .15s, background .15s; }
 .drop.over { border-color: var(--blue); background: var(--blue-soft); }
 textarea.ta { width: 100%; min-height: 170px; border-radius: 12px; border: 1.5px solid var(--line-2); background: var(--card); color: var(--ink); font: inherit; font-size: .95rem; padding: 12px 14px; resize: vertical; }
 textarea.ta:focus { outline: none; border-color: var(--blue); }
