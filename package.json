@@ -1,0 +1,22 @@
+{
+  "name": "mabuuchinh",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Tra cứu mã bưu chính Việt Nam — site tĩnh cho mabuuchinh.org",
+  "type": "module",
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "build": "node scripts/validate.mjs && node scripts/build.mjs",
+    "build:full": "node scripts/validate.mjs && node scripts/build.mjs --og",
+    "serve": "node scripts/serve.mjs",
+    "dev": "npm run build && npm run serve"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@expo-google-fonts/be-vietnam-pro": "^0.2.3",
+    "@expo-google-fonts/ibm-plex-mono": "^0.2.3",
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}
