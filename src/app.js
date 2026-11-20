@@ -10,6 +10,13 @@
       all: function (n) { return 'Tất cả ' + n.toLocaleString('vi-VN') + ' xã, phường, đặc khu'; },
       featured: function (n) { return 'Hay được tra cứu · gõ để tìm trong ' + n.toLocaleString('vi-VN') + ' xã, phường'; },
       empty: 'Không tìm thấy kết quả phù hợp. Thử gõ tên xã/phường không dấu, hoặc mã 5 số.',
+      emptyTitle: function (q) { return 'Không tìm thấy “' + q + '”.'; },
+      emptyTry: 'Thử gõ tên xã/phường mới (có dấu hay không đều được), hoặc mã 5 số. Ví dụ:',
+      emptyAll: 'Xem danh sách 34 tỉnh, thành phố →', allHref: '/#tinh-thanh',
+      noticeOld: '<b>Từ 01/07/2025 không còn cấp quận/huyện.</b> Mã bưu chính mới gắn với <b>xã/phường mới</b> — hãy gõ tên xã/phường (vd. “Bến Thành”, “Sài Gòn”), không cần quận/huyện.',
+      noticeOldShort: 'Không còn quận/huyện — gõ tên xã/phường mới',
+      noticeCode: '<b>Đây là mã bưu chính cũ (6 số).</b> Mã mới từ 2025 chỉ có <b>5 số</b> và thay đổi theo xã/phường mới, nên không đổi thẳng từ mã cũ được. Hãy gõ tên xã/phường để tra mã mới.',
+      noticeCodeShort: 'Mã 6 số là mã cũ — gõ tên xã/phường để tra mã mới',
       fuzzy: 'Không có kết quả khớp chính xác — đang hiện kết quả gần đúng.',
       more: 'Xem thêm', loading: 'Đang tải dữ liệu…', loadFail: 'Không tải được dữ liệu. Kiểm tra kết nối mạng.',
       copyAria: 'Sao chép mã', noMatch: 'Không có kết quả',
@@ -24,6 +31,13 @@
       all: function (n) { return 'All ' + n.toLocaleString('en-US') + ' wards, communes and special zones'; },
       featured: function (n) { return 'Popular lookups · type to search ' + n.toLocaleString('en-US') + ' wards'; },
       empty: 'No matching results. Try the ward name without diacritics, or a 5-digit code.',
+      emptyTitle: function (q) { return 'No results for “' + q + '”.'; },
+      emptyTry: 'Type the new ward or commune name (diacritics optional) or a 5-digit code. For example:',
+      emptyAll: 'Browse all 34 provinces →', allHref: '/en/#provinces',
+      noticeOld: '<b>Districts (quận/huyện) were abolished on 1 July 2025.</b> Postal codes now follow the <b>new ward/commune</b> — type the ward name (e.g. “Ben Thanh”), no district needed.',
+      noticeOldShort: 'Districts no longer exist — type the new ward name',
+      noticeCode: '<b>This is an old 6-digit postal code.</b> Since 2025 codes have <b>5 digits</b> and follow the new wards, so old codes cannot be converted directly. Type the ward name to find the new code.',
+      noticeCodeShort: '6-digit codes are old — type the ward name instead',
       fuzzy: 'No exact match — showing closest results.',
       more: 'Show more', loading: 'Loading data…', loadFail: 'Could not load data. Check your connection.',
       copyAria: 'Copy code', noMatch: 'No results',
@@ -64,6 +78,21 @@
     return prev[b.length];
   }
 
+  /* ---------- Old administrative units ---------- */
+  // Cấp quận/huyện bị bỏ từ 01/07/2025. Bỏ các cụm "quận 1", "q.3", "huyện X", "phường 7" (phường đánh số kiểu cũ)
+  // khỏi chuỗi tìm kiếm và đánh dấu old=true để giao diện giải thích cho người dùng.
+  // Chỉ coi "quan/huyen" (không dấu) là cấp cũ khi đi kèm số, vì có xã tên "Quan Sơn", "Quan Triều"…
+  function stripOldAdmin(raw) {
+    var low = String(raw).normalize('NFC').toLocaleLowerCase('vi').replace(/[.,;:/\\()\-_]/g, ' ');
+    var f = fold(low), old = false; // fold giữ nguyên độ dài → dùng chung chỉ số với low
+    var blank = function (m) { old = true; return m.replace(/[^ ]/g, ' '); };
+    f = f.replace(/(^| )(quan|q|huyen|phuong|p) ?\d{1,2}(?= |$)/g, function (m, pre) { return pre + blank(m.slice(pre.length)); });
+    var re = /(quận|huyện|thị xã)(?= |$)/g, m;
+    while ((m = re.exec(low))) { old = true; f = f.slice(0, m.index) + ' '.repeat(m[0].length) + f.slice(m.index + m[0].length); }
+    return { f: f.replace(/\s+/g, ' ').trim(), old: old };
+  }
+  function hasOldAdmin(raw) { return stripOldAdmin(raw).old; }
+
   /* ---------- Search engine ---------- */
   var ALIASES = { hcm: 'ho chi minh', tphcm: 'ho chi minh', sg: 'ho chi minh', saigon: 'ho chi minh', hn: 'ha noi', hanoi: 'ha noi', hp: 'hai phong', danang: 'da nang', cantho: 'can tho', haiphong: 'hai phong' };
   var TYPE_WORDS = { xa: 0, x: 0, phuong: 1, p: 1, commune: 0, ward: 1 };
@@ -92,17 +121,18 @@
     },
 
     parse: function (q) {
-      var f = fold(q).replace(/[.,;:/\\()\-_]+/g, ' ').trim().replace(/\s+/g, ' ');
+      var so = stripOldAdmin(q), f = so.f, oldCode = false;
       f = f.replace(/\bthanh pho\b/g, ' ').replace(/\bdac khu\b/g, ' dackhu ').replace(/\b(tinh|tp|province|city)\b/g, ' ');
       var tokens = [], typeHint = null;
       f.split(' ').forEach(function (t) {
         if (!t) return;
         if (t === 'dackhu') { typeHint = 2; return; }
+        if (/^\d{6}$/.test(t)) { oldCode = true; return; }
         if (t in TYPE_WORDS && (tokens.length === 0 || t.length > 1)) { typeHint = TYPE_WORDS[t]; return; }
         if (ALIASES[t]) { ALIASES[t].split(' ').forEach(function (x) { tokens.push(x); }); return; }
         tokens.push(t);
       });
-      return { tokens: tokens, typeHint: typeHint, phrase: tokens.join(' ') };
+      return { tokens: tokens, typeHint: typeHint, phrase: tokens.join(' '), notice: oldCode ? 'code' : so.old ? 'old' : null };
     },
 
     search: function (q, opts) {
@@ -117,6 +147,7 @@
         return { items: pool.filter(function (w) { return w.p === provOnly; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'vi'); }), fuzzy: false, pq: pq };
       }
       if (!tokens.length) {
+        if (pq.notice) return { items: [], fuzzy: false, pq: pq };
         if (pq.typeHint == null) return { items: pool.slice(), fuzzy: false, pq: pq };
         return { items: pool.filter(function (w) { return w.t === pq.typeHint; }), fuzzy: false, pq: pq };
       }
@@ -127,7 +158,9 @@
           for (var j = 0; j < tokens.length; j++) {
             var t = tokens[j], s = 0;
             if (/^\d+$/.test(t)) {
-              if (w.code === t) s = 12; else if (w.code.indexOf(t) === 0) s = 8; else if (w.code.indexOf(t) > 0) s = 2;
+              // 1–2 chữ số là một phần tên ("Phú Hòa 1"), không phải mã; từ 3 số mới so với mã bưu chính
+              if (t.length <= 2) { if (w.words.indexOf(t) >= 0) s = 4; }
+              else if (w.code === t) s = 12; else if (w.code.indexOf(t) === 0) s = 8; else if (w.code.indexOf(t) > 0) s = 2;
             } else {
               if (w.words.indexOf(t) >= 0) s = 4;
               else if (w.words.some(function (x) { return x.indexOf(t) === 0; })) s = 3;
@@ -154,6 +187,16 @@
         return out.map(function (x) { return x.w; });
       };
       var items = run(null);
+      // Gõ không dấu "huyen quan son", "quan hoan kiem": bỏ từ chỉ cấp quận/huyện rồi tìm lại
+      if (!items.length && tokens.length > 1) {
+        // Chỉ bỏ từ đánh dấu đầu tiên: "huyen quan son" → "quan son" (Quan Sơn vẫn là tên xã)
+        var at = tokens.findIndex(function (t) { return t === 'huyen' || t === 'quan'; });
+        var kept = at < 0 ? tokens : tokens.slice(0, at).concat(tokens.slice(at + 1));
+        if (kept.length && kept.length < tokens.length) {
+          var retry = this.search(kept.join(' '), { province: opts.province, noFuzzy: true });
+          if (retry.items.length) { retry.pq.notice = 'old'; return retry; }
+        }
+      }
       if (items.length || opts.noFuzzy) return { items: items, fuzzy: false, pq: pq };
       // Gõ sai chính tả: tìm các từ gần đúng (khoảng cách sửa ≤ 1, hoặc ≤ 2 với từ dài)
       var sets = tokens.map(function (t) {
@@ -206,14 +249,14 @@
         }
       });
       cands.sort(function (a, b) { return b.s - a.s; });
-      if (!cands.length) return { ward: null, province: prov, confidence: null, alternatives: [] };
+      if (!cands.length) return { ward: null, province: prov, confidence: null, alternatives: [], old: hasOldAdmin(text) };
       var top = cands[0], typed = top.s >= 100;
       var tied = cands.filter(function (c) { return c.w !== top.w && top.s - c.s < 0.5; });
       var conf;
       if (prov && typed && !tied.length) conf = 'high';
       else if ((prov || typed) && !tied.length) conf = 'mid';
       else conf = 'low';
-      return { ward: top.w, province: top.w.p, confidence: conf, alternatives: tied.slice(0, 3).map(function (c) { return c.w; }) };
+      return { ward: top.w, province: top.w.p, confidence: conf, alternatives: tied.slice(0, 3).map(function (c) { return c.w; }), old: hasOldAdmin(text) };
     }
   };
 
@@ -229,7 +272,7 @@
       var re = new RegExp('(^|\\s)' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), m;
       var any = false;
       while ((m = re.exec(f))) { var st = m.index + m[1].length; for (var k = st; k < st + t.length; k++) marks[k] = true; any = true; }
-      if (!any) { var at = f.indexOf(t); if (at >= 0) for (var k2 = at; k2 < at + t.length; k2++) marks[k2] = true; }
+      if (!any && t.length >= 5) { var at = f.indexOf(t); if (at >= 0) for (var k2 = at; k2 < at + t.length; k2++) marks[k2] = true; }
     });
     var out = '', open = false;
     for (var i = 0; i < text.length; i++) {
@@ -244,7 +287,9 @@
 
   function cardHtml(w, tokens) {
     var codeHtml = esc(w.code);
-    var codeTok = tokens.filter(function (t) { return /^\d+$/.test(t); })[0];
+    var codeTok = tokens.filter(function (t) { return /^\d{3,}$/.test(t); })[0];
+    // Chỉ tô tên tỉnh bằng những từ không có trong tên xã/phường ("an phu" không tô chữ "An" của An Giang)
+    var provTokens = tokens.filter(function (t) { return !/^\d+$/.test(t) && !w.words.some(function (x) { return x.indexOf(t) === 0; }); });
     if (codeTok && w.code.indexOf(codeTok) >= 0) { var a = w.code.indexOf(codeTok); codeHtml = esc(w.code.slice(0, a)) + '<mark>' + esc(codeTok) + '</mark>' + esc(w.code.slice(a + codeTok.length)); }
     var nameHtml = LANG === 'en'
       ? highlight(foldCase(w.name), tokens) + ' ' + TYPE_EN[w.t]
@@ -252,7 +297,7 @@
     return '<li class="card"><div class="c-top"><button type="button" class="copy-code" data-copy="' + esc(w.code) + '" aria-label="' + T.copyAria + ' ' + esc(w.code) + '">' + codeHtml + COPY_IC + '</button>' +
       '<span class="tag t-' + TYPE_SLUG[w.t] + '">' + esc(T.types[w.t]) + '</span></div>' +
       '<a class="c-name" href="' + wardUrl(w) + '"' + (LANG === 'en' ? ' title="' + esc(T.types[w.t] + ' ' + w.name) + '" lang="vi"' : '') + '>' + nameHtml + '</a>' +
-      '<span class="c-prov">' + highlight(provLabel(w.p), tokens) + '</span></li>';
+      '<span class="c-prov">' + highlight(provLabel(w.p), provTokens) + '</span></li>';
   }
 
   /* ---------- Toast + copy ---------- */
@@ -337,9 +382,10 @@
         if (input.value !== q) return;
         var r = Engine.search(q);
         items = r.items.slice(0, 8);
-        list.innerHTML = items.length ? items.map(function (w, k) {
+        var note = r.pq.notice ? '<li class="lb-note">' + esc(r.pq.notice === 'code' ? T.noticeCodeShort : T.noticeOldShort) + '</li>' : '';
+        list.innerHTML = note + (items.length ? items.map(function (w, k) {
           return '<li role="option" id="' + id + '-' + k + '" aria-selected="false" data-href="' + wardUrl(w) + '"><span class="lb-code">' + esc(w.code) + '</span><span>' + highlight(wardLabel(w), r.pq.tokens) + '<span class="lb-sub">' + esc(provLabel(w.p)) + '</span></span></li>';
-        }).join('') : '<li class="lb-empty">' + T.noMatch + '</li>';
+        }).join('') : (note ? '' : '<li class="lb-empty">' + T.noMatch + '</li>'));
         list.classList.add('open'); input.setAttribute('aria-expanded', 'true'); active = -1;
       });
     }
@@ -386,9 +432,26 @@
         return;
       }
       meta.textContent = T.results(n, k) + (r.fuzzy && n ? ' · ' + T.fuzzy : '');
-      out.innerHTML = n ? r.items.slice(0, k).map(function (w) { return cardHtml(w, r.pq.tokens); }).join('') : '';
-      if (!n) out.innerHTML = '<li class="empty" style="grid-column:1/-1">' + T.empty + '</li>';
+      var notice = r.pq.notice ? '<li class="notice">' + (r.pq.notice === 'code' ? T.noticeCode : T.noticeOld) + '</li>' : '';
+      out.innerHTML = notice + (n ? r.items.slice(0, k).map(function (w) { return cardHtml(w, r.pq.tokens); }).join('') : (notice ? '' : emptyHtml()));
       moreRow.hidden = k >= n;
+    }
+    function emptyHtml() {
+      var ex = LANG === 'en' ? ['Ben Thanh', 'hoan kiem', 'Phu Quoc', '71009'] : ['Bến Thành', 'hoan kiem', 'Phú Quốc', '71009'];
+      return '<li class="empty"><p><b>' + esc(T.emptyTitle(input.value.trim())) + '</b></p><p>' + T.emptyTry + '</p><p class="empty-ex">' +
+        ex.map(function (x) { return '<button type="button" class="chip" data-example="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') +
+        '</p><p><a href="' + T.allHref + '">' + T.emptyAll + '</a></p></li>';
+    }
+    // Kết quả nằm dưới mép màn hình (hero cao) → cuộn một lần để ô tìm kiếm lên sát đầu trang
+    var scrolled = false;
+    input.addEventListener('blur', function () { scrolled = false; });
+    function bringIntoView() {
+      if (scrolled || document.activeElement !== input || !input.value.trim()) return;
+      var top = out.getBoundingClientRect().top;
+      if (top < window.innerHeight - 160) return;
+      scrolled = true;
+      var head = document.querySelector('.top'), h = head ? head.offsetHeight : 0;
+      window.scrollTo({ top: window.scrollY + wrap.getBoundingClientRect().top - h - 12, behavior: 'smooth' });
     }
     function run(resetPage) {
       if (resetPage) shown = PAGE;
@@ -396,6 +459,7 @@
       Engine.load().then(function () {
         last = Engine.search(input.value, { province: sel && sel.value });
         paint();
+        bringIntoView();
         var p = new URLSearchParams();
         if (input.value.trim()) p.set('q', input.value.trim());
         if (sel && sel.value) p.set('tinh', sel.value);
@@ -427,8 +491,10 @@
     });
     var clr = wrap.querySelector('.clear-btn');
     if (clr) clr.addEventListener('click', function () { input.value = ''; run(true); input.focus(); });
-    document.querySelectorAll('[data-example]').forEach(function (b) {
-      b.addEventListener('click', function () { input.value = b.getAttribute('data-example'); run(true); input.focus(); });
+    // Ủy quyền sự kiện: nút ví dụ ở hero và trong ô "không có kết quả" (được vẽ lại sau mỗi lần tìm)
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-example]'); if (!b) return;
+      input.value = b.getAttribute('data-example'); input.focus(); run(true);
     });
     run(false);
   }

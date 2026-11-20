@@ -4,7 +4,7 @@
   var M = window.MBC;
   var XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
   var $ = function (id) { return document.getElementById(id); };
-  var NEW_COLS = ['Mã bưu chính', 'Xã/Phường (mới)', 'Tỉnh/Thành (mới)', 'Độ tin cậy', 'Khả năng khác'];
+  var NEW_COLS = ['Mã bưu chính', 'Xã/Phường (mới)', 'Tỉnh/Thành (mới)', 'Độ tin cậy', 'Ghi chú'];
   var CONF = { high: ['high', 'Cao'], mid: ['mid', 'Trung bình'], low: ['low', 'Thấp'] };
   var state = { header: [], rows: [], col: 0, result: null, fileName: 'dia-chi' };
 
@@ -94,8 +94,23 @@
     $('col').value = String(sel); state.col = sel;
   }
 
+  function provName(p) { return (p.kind === 'thanh-pho' ? 'Thành phố ' : 'Tỉnh ') + p.name; }
+  // Giải thích ngắn cho từng dòng: vì sao không nhận diện được, hoặc các khả năng khác cần kiểm tra
+  function noteFor(m) {
+    var alt = m.alternatives.map(function (a) { return M.T.types[a.t] + ' ' + a.name + ', ' + a.p.name + ' (' + a.code + ')'; }).join('; ');
+    if (m.ward) {
+      var parts = [];
+      if (alt) parts.push('Có thể là: ' + alt);
+      if (m.old && m.confidence !== 'high') parts.push('Địa chỉ còn ghi quận/huyện cũ, nên kiểm tra lại');
+      return parts.join('. ');
+    }
+    if (m.old) return 'Địa chỉ ghi theo quận/huyện cũ (bỏ từ 01/07/2025). Cần ghi tên xã/phường mới';
+    if (m.province) return 'Không thấy tên xã/phường mới nào của ' + m.province.name + ' trong địa chỉ';
+    return 'Không nhận ra tên tỉnh/thành và xã/phường';
+  }
+
   function process() {
-    var rows = state.rows, out = new Array(rows.length), i = 0, counts = { high: 0, mid: 0, low: 0, none: 0 };
+    var rows = state.rows, out = new Array(rows.length), i = 0, counts = { high: 0, mid: 0, low: 0, none: 0, old: 0 };
     $('out').hidden = false;
     $('sum').innerHTML = '<div class="stat"><b>…</b><span>Đang xử lý</span></div>';
     (function chunk() {
@@ -104,10 +119,10 @@
         var m = M.engine.matchAddress(rows[i][state.col] || '');
         var c = m.ward ? m.confidence : 'none';
         counts[c]++;
+        if (!m.ward && m.old) counts.old++;
         out[i] = m.ward
-          ? [m.ward.code, M.T.types[m.ward.t] + ' ' + m.ward.name, (m.ward.p.kind === 'thanh-pho' ? 'Thành phố ' : 'Tỉnh ') + m.ward.p.name, CONF[c][1],
-             m.alternatives.map(function (a) { return M.T.types[a.t] + ' ' + a.name + ', ' + a.p.name + ' (' + a.code + ')'; }).join('; ')]
-          : ['', '', m.province ? (m.province.kind === 'thanh-pho' ? 'Thành phố ' : 'Tỉnh ') + m.province.name : '', 'Không nhận diện được', ''];
+          ? [m.ward.code, M.T.types[m.ward.t] + ' ' + m.ward.name, provName(m.ward.p), CONF[c][1], noteFor(m)]
+          : ['', '', m.province ? provName(m.province) : '', 'Không nhận diện được', noteFor(m)];
         out[i].conf = c;
       }
       $('sum').innerHTML = '<div class="stat"><b>' + i.toLocaleString('vi-VN') + '</b><span>/ ' + rows.length.toLocaleString('vi-VN') + ' dòng</span></div>';
@@ -126,7 +141,7 @@
       '<div class="stat"><b style="color:var(--r2)">' + c.high + '</b><span>tin cậy cao · ' + pct(c.high) + '</span></div>' +
       '<div class="stat"><b style="color:var(--r3)">' + c.mid + '</b><span>trung bình · ' + pct(c.mid) + '</span></div>' +
       '<div class="stat"><b style="color:var(--red-ink)">' + c.low + '</b><span>thấp · cần kiểm tra</span></div>' +
-      '<div class="stat"><b>' + c.none + '</b><span>không nhận diện</span></div>';
+      '<div class="stat"><b>' + c.none + '</b><span>không nhận diện' + (c.old ? ' · ' + c.old + ' dòng ghi quận/huyện cũ' : '') + '</span></div>';
   }
 
   function renderTable() {

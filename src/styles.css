@@ -105,6 +105,9 @@ kbd { font-family: var(--mono); font-size: .8em; border: 1px solid var(--line-2)
 .listbox .lb-code { font-family: var(--mono); font-weight: 600; color: var(--red-ink); min-width: 56px; }
 .listbox .lb-sub { color: var(--ink-3); font-size: .82rem; display: block; line-height: 1.3; }
 .listbox .lb-empty { color: var(--ink-3); cursor: default; }
+.listbox .lb-note { cursor: default; font-size: .85rem; color: var(--ink); background: var(--blue-soft); border-radius: 8px; margin: 2px 2px 6px; }
+/* Chrome/Safari tự vẽ nút ✕ cho input type=search → trùng với nút xoá của site */
+input[type=search]::-webkit-search-cancel-button, input[type=search]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
 
 /* ---- Hero ---- */
 .hero { padding: 48px 0 24px; position: relative; overflow: hidden; }
@@ -155,6 +158,10 @@ select.chip { appearance: none; padding-right: 34px; background-image: linear-gr
 .tag.t-dac-khu { background: var(--red-soft); color: var(--red-ink); }
 .more-row { text-align: center; margin: 18px 0 0; }
 .empty { text-align: center; padding: 40px 16px; color: var(--ink-2); border: 1.5px dashed var(--line-2); border-radius: var(--radius); }
+.cards > .empty, .cards > .notice { grid-column: 1 / -1; }
+.empty p { margin: 0 0 10px; }
+.empty p:last-child { margin: 0; }
+.empty-ex { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 
 /* ---- Sections ---- */
 .section { padding-top: 8px; padding-bottom: 24px; }
