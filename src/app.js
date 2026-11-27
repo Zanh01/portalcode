@@ -468,11 +468,24 @@
       }, function () { meta.textContent = T.loadFail; });
     }
     meta.textContent = T.loading;
-    input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { run(true); if (input.value.trim().length > 2) track('search', { search_term: input.value.trim() }); }, 90); });
+    // Gửi sự kiện search một lần khi người dùng ngừng gõ (1,5 giây), rời ô hoặc nhấn Enter — không gửi theo từng phím
+    var logTimer, lastLogged = '';
+    function logSearch() {
+      clearTimeout(logTimer);
+      var q = input.value.trim();
+      if (q.length < 3 || q === lastLogged) return;
+      lastLogged = q;
+      track('search', { search_term: q, results: last && last.items ? last.items.length : 0 });
+    }
+    input.addEventListener('input', function () {
+      clearTimeout(timer); timer = setTimeout(function () { run(true); }, 90);
+      clearTimeout(logTimer); logTimer = setTimeout(logSearch, 1500);
+    });
+    input.addEventListener('blur', logSearch);
     if (sel) sel.addEventListener('change', function () { run(true); });
     moreRow.querySelector('button').addEventListener('click', function () { shown += PAGE * 2; paint(); });
     input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); var first = out.querySelector('.c-name'); if (first) first.focus(); }
+      if (e.key === 'Enter') { e.preventDefault(); logSearch(); var first = out.querySelector('.c-name'); if (first) first.focus(); }
       if (e.key === 'ArrowDown') { var b = out.querySelector('.copy-code'); if (b) { e.preventDefault(); b.focus(); } }
       if (e.key === 'Escape') { input.value = ''; run(true); }
     });
