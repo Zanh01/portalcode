@@ -13,6 +13,8 @@
       emptyTitle: function (q) { return 'Không tìm thấy “' + q + '”.'; },
       emptyTry: 'Thử gõ tên xã/phường mới (có dấu hay không đều được), hoặc mã 5 số. Ví dụ:',
       emptyAll: 'Xem danh sách 34 tỉnh, thành phố →', allHref: '/#tinh-thanh',
+      noticeMerged: function (o, to) { return '<b>Tỉnh ' + o + ' đã hợp nhất vào ' + to + ' từ 01/07/2025</b> (Nghị quyết 202/2025/QH15). Mã bưu chính tra theo <b>tên xã/phường mới</b> — chọn đúng xã/phường của bạn trong kết quả bên dưới (mỗi thẻ ghi rõ tỉnh, thành).'; },
+      noticeMergedShort: function (o, to) { return o + ' nay thuộc ' + to + ' — chọn xã/phường mới'; },
       noticeOld: '<b>Từ 01/07/2025 không còn cấp quận/huyện.</b> Mã bưu chính mới gắn với <b>xã/phường mới</b> — hãy gõ tên xã/phường (vd. “Bến Thành”, “Sài Gòn”), không cần quận/huyện.',
       noticeOldShort: 'Không còn quận/huyện — gõ tên xã/phường mới',
       noticeCode: '<b>Đây là mã bưu chính cũ (6 số).</b> Mã mới từ 2025 chỉ có <b>5 số</b> và thay đổi theo xã/phường mới, nên không đổi thẳng từ mã cũ được. Hãy gõ tên xã/phường để tra mã mới.',
@@ -34,6 +36,8 @@
       emptyTitle: function (q) { return 'No results for “' + q + '”.'; },
       emptyTry: 'Type the new ward or commune name (diacritics optional) or a 5-digit code. For example:',
       emptyAll: 'Browse all 34 provinces →', allHref: '/en/#provinces',
+      noticeMerged: function (o, to) { return '<b>' + o + ' province merged into ' + to + ' on 1 July 2025</b> (Resolution 202/2025/QH15). Postal codes follow the <b>new ward name</b> — pick your ward below (each card shows its province).'; },
+      noticeMergedShort: function (o, to) { return o + ' is now part of ' + to + ' — pick the new ward'; },
       noticeOld: '<b>Districts (quận/huyện) were abolished on 1 July 2025.</b> Postal codes now follow the <b>new ward/commune</b> — type the ward name (e.g. “Ben Thanh”), no district needed.',
       noticeOldShort: 'Districts no longer exist — type the new ward name',
       noticeCode: '<b>This is an old 6-digit postal code.</b> Since 2025 codes have <b>5 digits</b> and follow the new wards, so old codes cannot be converted directly. Type the ward name to find the new code.',
@@ -59,6 +63,11 @@
     return out.replace(/đ/g, 'd').replace(/Đ/g, 'D');
   }
   function fold(str) { return foldCase(str).toLowerCase(); }
+  function noticeText(pq, short) {
+    if (pq.notice === 'merged') return short ? esc(T.noticeMergedShort(pq.merged.old, pq.merged.to)) : T.noticeMerged(esc(pq.merged.old), esc(pq.merged.to));
+    if (pq.notice === 'code') return short ? esc(T.noticeCodeShort) : T.noticeCode;
+    return short ? esc(T.noticeOldShort) : T.noticeOld;
+  }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   function lev(a, b, max) {
@@ -114,7 +123,10 @@
           item.words.concat(item.pwords).forEach(function (wd) { if (!dict.has(wd)) dict.set(wd, true); });
           return item;
         });
-        self.data = { provinces: provinces, wards: wards, words: Array.from(dict.keys()) };
+        var key = function (s) { return fold(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); };
+        // Tỉnh cũ → tỉnh mới (cấp tỉnh, theo NQ 202/2025/QH15)
+        var olds = (d.o || []).map(function (o) { return { name: o[0], prov: provinces[o[1]], slug: o[2], keys: [o[0]].concat(o.slice(3)).map(key) }; });
+        self.data = { provinces: provinces, wards: wards, olds: olds, words: Array.from(dict.keys()) };
         return self.data;
       });
       return this.ready;
@@ -141,6 +153,28 @@
       var pool = opts.province ? d.wards.filter(function (w) { return w.p.slug === opts.province; }) : d.wards;
       // Gõ có dấu → ưu tiên tên khớp đúng dấu ("Tân Thành" trước "Tân Thạnh")
       var exactQ = /[^\x00-\x7f]/.test(q) ? String(q).normalize('NFC').toLocaleLowerCase('vi').replace(/^\s*(xã|phường|đặc khu|x\.|p\.)\s*/, '').trim() : '';
+      // Gõ tên tỉnh cũ ("tien giang", "vung tau") → báo tỉnh mới, tìm trong tỉnh mới
+      if (!opts.province && tokens.length) {
+        var padded = ' ' + pq.phrase + ' ', hit = null, hitKey = '';
+        (d.olds || []).forEach(function (o) { o.keys.forEach(function (k) { if (k.length > hitKey.length && padded.indexOf(' ' + k + ' ') >= 0) { hit = o; hitKey = k; } }); });
+        if (hit) {
+          var rest = padded.replace(' ' + hitKey + ' ', ' ').trim();
+          var merged = { old: hit.name, to: (hit.prov.kind === 'thanh-pho' ? 'TP. ' : 'tỉnh ') + hit.prov.name };
+          var res;
+          if (rest) res = this.search(rest, { province: hit.prov.slug, noFuzzy: true });
+          else {
+            // Chỉ gõ tên tỉnh cũ: toàn bộ xã/phường của tỉnh mới; xã/phường trùng tên tỉnh cũ (vd. phường Bạc Liêu) lên đầu
+            // Xã/phường trùng tên ở bất kỳ tỉnh nào (vd. xã Hòa Bình ở Cà Mau) vẫn được giữ, lên đầu
+            var same = function (w) { return w.f === hitKey || w.f.indexOf(hitKey + ' ') === 0; };
+            var all = d.wards.filter(function (w) { return w.p === hit.prov || same(w); }).sort(function (a, b) {
+              var ra = same(a) ? (a.p === hit.prov ? 0 : 1) : 2, rb = same(b) ? (b.p === hit.prov ? 0 : 1) : 2;
+              return ra - rb || a.p.name.localeCompare(b.p.name, 'vi') || a.name.localeCompare(b.name, 'vi');
+            });
+            res = { items: all, fuzzy: false, pq: pq };
+          }
+          if (res.items.length) { res.pq = Object.assign({}, res.pq, { notice: 'merged', merged: merged, tokens: rest ? res.pq.tokens : hitKey.split(' ') }); return res; }
+        }
+      }
       // Chỉ gõ tên tỉnh → trả toàn bộ xã/phường của tỉnh, xếp theo tên
       var provOnly = tokens.length && d.provinces.filter(function (p) { return p.f === pq.phrase; })[0];
       if (provOnly && !opts.province) {
@@ -382,7 +416,7 @@
         if (input.value !== q) return;
         var r = Engine.search(q);
         items = r.items.slice(0, 8);
-        var note = r.pq.notice ? '<li class="lb-note">' + esc(r.pq.notice === 'code' ? T.noticeCodeShort : T.noticeOldShort) + '</li>' : '';
+        var note = r.pq.notice ? '<li class="lb-note">' + noticeText(r.pq, true) + '</li>' : '';
         list.innerHTML = note + (items.length ? items.map(function (w, k) {
           return '<li role="option" id="' + id + '-' + k + '" aria-selected="false" data-href="' + wardUrl(w) + '"><span class="lb-code">' + esc(w.code) + '</span><span>' + highlight(wardLabel(w), r.pq.tokens) + '<span class="lb-sub">' + esc(provLabel(w.p)) + '</span></span></li>';
         }).join('') : (note ? '' : '<li class="lb-empty">' + T.noMatch + '</li>'));
@@ -432,7 +466,7 @@
         return;
       }
       meta.textContent = T.results(n, k) + (r.fuzzy && n ? ' · ' + T.fuzzy : '');
-      var notice = r.pq.notice ? '<li class="notice">' + (r.pq.notice === 'code' ? T.noticeCode : T.noticeOld) + '</li>' : '';
+      var notice = r.pq.notice ? '<li class="notice">' + noticeText(r.pq, false) + '</li>' : '';
       out.innerHTML = notice + (n ? r.items.slice(0, k).map(function (w) { return cardHtml(w, r.pq.tokens); }).join('') : (notice ? '' : emptyHtml()));
       moreRow.hidden = k >= n;
     }

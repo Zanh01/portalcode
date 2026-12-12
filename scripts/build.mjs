@@ -18,6 +18,21 @@ const provBySlug = Object.fromEntries(provinces.map((p) => [p.slug, p]));
 for (const p of provinces) p.wards = [];
 for (const w of wards) { w.p = provBySlug[w.province]; w.p.wards.push(w); }
 
+// ---- Tỉnh cũ (trước 01/07/2025) theo Nghị quyết 202/2025/QH15 ----
+// Chỉ thông tin cấp tỉnh: tỉnh cũ nhập hẳn vào tỉnh mới nào. KHÔNG suy ra xã/phường nào thuộc tỉnh cũ.
+const OLD = JSON.parse(readFileSync(join(ROOT, 'data', 'old-provinces.json'), 'utf8'));
+const oldProvinces = OLD.old;
+for (const p of provinces) p.formerly = [];
+for (const o of oldProvinces) {
+  o.to = provBySlug[o.into];
+  if (!o.to) throw new Error(`old-provinces.json: không có tỉnh mới "${o.into}" (${o.name})`);
+  if (provBySlug[o.slug]) throw new Error(`old-provinces.json: slug "${o.slug}" trùng tỉnh mới`);
+  o.to.formerly.push(o);
+}
+const OLD_SOURCE = 'Nghị quyết 202/2025/QH15 của Quốc hội';
+const oldPath = (o) => `/${o.slug}/`;
+const joinVi = (arr) => (arr.length < 2 ? arr.join('') : `${arr.slice(0, -1).join(', ')} và ${arr[arr.length - 1]}`);
+
 // ---- Tên tiếng Anh / không dấu ----
 const EN_PROVINCE = { 'ha-noi': 'Hanoi', 'ho-chi-minh': 'Ho Chi Minh City', hue: 'Hue City', 'da-nang': 'Da Nang', 'hai-phong': 'Hai Phong', 'can-tho': 'Can Tho' };
 const ascii = (s) => [...s.normalize('NFC')].map((c) => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).join('').replace(/đ/g, 'd').replace(/Đ/g, 'D');
@@ -26,6 +41,7 @@ const provEnState = (p) => (p.slug === 'ho-chi-minh' ? 'Ho Chi Minh' : p.slug ==
 const wardEn = (w) => `${ascii(w.name)} ${WARD_TYPE[w.type].en}`;
 const provLabel = (p) => (p.kind === 'thanh-pho' ? 'TP. ' : 'Tỉnh ') + p.name;
 const provFull = (p) => (p.kind === 'thanh-pho' ? 'Thành phố ' : 'Tỉnh ') + p.name;
+const provMid = (p) => (p.kind === 'thanh-pho' ? 'thành phố ' : 'tỉnh ') + p.name; // giữa câu
 const wardLabel = (w) => `${WARD_TYPE[w.type].vi} ${w.name}`;
 const wardPath = (w) => `/${w.p.slug}/${w.slug}/`;
 const provPath = (p) => `/${p.slug}/`;
@@ -180,7 +196,7 @@ ${body}
 <p style="margin:0 0 6px"><b style="color:var(--ink)">${isEn ? 'Vietnam Postal Code' : 'Mã Bưu Chính Việt Nam'}</b> · ${isEn ? 'Data per Decision 2334/QĐ-BKHCN (24 Aug 2025).' : 'Dữ liệu theo Quyết định 2334/QĐ-BKHCN ngày 24/08/2025.'}</p>
 <p style="margin:0">${isEn ? 'An independent lookup tool, not affiliated with VNPost. Always verify important shipments.' : 'Công cụ tra cứu độc lập, không phải trang của VNPost. Với bưu gửi quan trọng, hãy kiểm tra lại với bưu cục.'} © 2025</p>
 </div>
-<nav aria-label="Footer"><a href="/">Trang chủ</a><a href="/#tinh-thanh">34 tỉnh thành</a><a href="/chuyen-doi-hang-loat/">Chuyển đổi Excel</a><a href="/huong-dan-dien-form-quoc-te/">Điền form quốc tế</a><a href="/en/">English</a></nav>
+<nav aria-label="Footer"><a href="/">Trang chủ</a><a href="/#tinh-thanh">34 tỉnh thành</a><a href="/#tinh-cu">Tỉnh cũ</a><a href="/chuyen-doi-hang-loat/">Chuyển đổi Excel</a><a href="/huong-dan-dien-form-quoc-te/">Điền form quốc tế</a><a href="/en/">English</a></nav>
 </div></footer>
 <script src="${JS.url}" defer></script>
 ${scripts.map((s) => `<script src="${s}" defer></script>`).join('\n')}
@@ -239,6 +255,12 @@ ${I.search}
 <h2>${isEn ? 'Browse 34 provinces & cities' : 'Mã bưu chính 34 tỉnh, thành phố'}</h2>
 <div class="grid-2"><div>${tileMap({ lang })}</div><div>${provinceListByRegion(lang)}</div></div>
 </section>
+${isEn ? '' : `
+<section class="wrap section" id="tinh-cu">
+<h2>Tỉnh cũ nay thuộc tỉnh, thành nào?</h2>
+<p class="muted">29 tỉnh đã hợp nhất vào tỉnh, thành khác từ 01/07/2025 (${OLD_SOURCE}). Mã bưu chính tra theo tên xã, phường mới của tỉnh, thành hiện nay.</p>
+<ul class="prov-list">${oldProvinces.map((o) => `<li><a href="${oldPath(o)}">${e(o.name)} <span>→ ${e(o.to.name)}</span></a></li>`).join('')}</ul>
+</section>`}
 
 ${isEn ? enGuideSection() : `
 <section class="wrap section">
@@ -326,6 +348,7 @@ ${crumbsHtml(crumbs)}
 <div class="prov-main">
 <h1>Mã bưu chính ${e(provFull(p))}</h1>
 <p class="lead muted">${e(provFull(p))} có <b>${p.wards.length}</b> đơn vị hành chính cấp xã (${typeSummary}), mã bưu chính từ <b class="code">${p.minCode}</b> đến <b class="code">${p.maxCode}</b>. Bấm vào mã để sao chép.</p>
+${p.formerly.length ? `<p class="notice">Từ 01/07/2025, ${e(provMid(p))} gồm cả địa bàn ${joinVi(p.formerly.map((o) => `<a href="${oldPath(o)}">tỉnh ${e(o.name)}</a>`))} trước đây (${OLD_SOURCE}). Địa chỉ ở các tỉnh cũ này nay ghi <b>${e(provMid(p))}</b> và tên xã/phường mới.</p>` : ''}
 <div class="stats">
 <div class="stat"><b>${p.wards.length}</b><span>xã, phường, đặc khu</span></div>
 <div class="stat"><b>${p.prefixes.join(' · ')}</b><span>đầu mã bưu chính</span></div>
@@ -347,12 +370,63 @@ ${keys.map((k) => `<h2 class="letter-h" id="chu-${e(k)}">${k}</h2><ul class="car
   return layout({
     path: provPath(p), current: 'provinces', body,
     og: WITH_OG ? `/og/${p.slug}.png` : '/og/default.png',
-    title: `Mã bưu chính ${provFull(p)} 2025 — Zip code ${p.wards.length} xã, phường`,
-    description: `Bảng mã bưu chính (zip code) ${provFull(p)} mới nhất theo QĐ 2334/QĐ-BKHCN: ${p.wards.length} xã, phường, mã từ ${p.minCode} đến ${p.maxCode}. Tra nhanh, bấm để sao chép.`,
+    title: p.formerly.length
+      ? `Mã bưu chính ${p.name} mới sau sáp nhập (gồm ${p.formerly.map((o) => o.name).join(', ')} cũ)`
+      : `Mã bưu chính ${p.name} mới nhất: ${p.wards.length} xã, phường sau sáp nhập`,
+    description: `Tra mã bưu chính (zip code) 5 số của ${p.wards.length} xã, phường ${provMid(p)} theo QĐ 2334/QĐ-BKHCN, từ ${p.minCode} đến ${p.maxCode}.${p.formerly.length ? ` Từ 01/07/2025 ${provMid(p)} gồm cả tỉnh ${joinVi(p.formerly.map((o) => o.name))} cũ.` : ''} Lọc theo tên, bấm để sao chép.`,
     jsonld: [crumbsLd(crumbs), {
       '@context': 'https://schema.org', '@type': 'AdministrativeArea', name: provFull(p), alternateName: provEn(p),
       containedInPlace: { '@type': 'Country', name: 'Việt Nam' }, url: SITE + provPath(p),
     }],
+  });
+}
+
+// ---- Trang tỉnh cũ (chỉ thông tin cấp tỉnh có văn bản; không liệt kê xã theo tỉnh cũ) ----
+function oldProvincePage(o) {
+  const to = o.to;
+  const toKind = to.kind === 'thanh-pho' ? 'thành phố' : 'tỉnh';
+  const members = [`${toKind} ${to.name}`, ...to.formerly.map((x) => `tỉnh ${x.name}`)];
+  const crumbs = [{ name: 'Trang chủ', path: '/' }, { name: 'Tỉnh cũ', path: '/#tinh-cu' }, { name: `Tỉnh ${o.name} (cũ)`, path: oldPath(o) }];
+  const qa = [
+    [`Tỉnh ${e(o.name)} nay thuộc ${toKind} nào?`, `Từ 01/07/2025, tỉnh ${e(o.name)} thuộc <a href="${provPath(to)}">${e(provMid(to))}</a>, theo ${OLD_SOURCE}.`],
+    [`Mã bưu chính ${e(o.name)} là bao nhiêu?`, `Không còn mã bưu chính chung cho tỉnh ${e(o.name)}. Mã bưu chính hiện hành có 5 số và gắn với từng <b>xã, phường mới</b> của ${e(provMid(to))}. Hãy tra theo tên xã/phường mới bằng ô tìm kiếm ở trên hoặc trong <a href="${provPath(to)}">danh sách ${to.wards.length} xã, phường</a>. Mã 6 số trước đây không còn dùng.`],
+    [`Ghi địa chỉ có cần ghi “${e(o.name)}” không?`, `Không. Ghi tên xã/phường mới và “${e(provMid(to))}”. Không ghi tỉnh cũ và không ghi quận/huyện, vì từ 01/07/2025 không còn cấp huyện.`],
+    [`${e(provMid(to))} hiện gồm những tỉnh cũ nào?`, `${e(provMid(to))} được hình thành từ ${e(joinVi(members))} trước đây.`],
+    ['Tôi không biết tên xã/phường mới của mình?', `Trang này không xác định xã/phường mới nào nằm trên địa bàn tỉnh ${e(o.name)} cũ. Bạn hãy hỏi UBND xã/phường nơi cư trú, xem thông báo trên Cổng thông tin điện tử của ${e(provMid(to))}, hoặc thử gõ tên cũ quen thuộc (thị trấn, phường cũ) vào ô tìm kiếm, vì nhiều xã/phường mới giữ lại tên cũ.`],
+  ];
+  const body = `<div class="wrap">
+${crumbsHtml(crumbs)}
+<div class="prose" style="max-width:780px">
+<h1>Tỉnh ${e(o.name)} nay thuộc ${e(provMid(to))}</h1>
+<p class="lead muted">Từ <b>01/07/2025</b>, toàn bộ tỉnh ${e(o.name)} được hợp nhất vào <b>${e(provMid(to))}</b> theo ${OLD_SOURCE}. Tên tỉnh ${e(o.name)} không còn dùng trong địa chỉ; mã bưu chính tra theo <b>tên xã, phường mới</b> của ${e(provMid(to))}.</p>
+<div class="stats">
+<div class="stat"><b>Tỉnh ${e(o.name)}</b><span>trước 01/07/2025</span></div>
+<div class="stat"><b>${e(provFull(to))}</b><span>từ 01/07/2025</span></div>
+<div class="stat"><b>${to.wards.length}</b><span>xã, phường mới của ${e(to.name)}</span></div>
+</div>
+<form class="panel" action="/" method="get" style="margin:20px 0">
+<label for="oq"><b>Tra mã bưu chính theo tên xã, phường mới</b></label>
+<div class="search" style="margin-top:10px">${I.searchSm}<input id="oq" class="field" type="search" name="q" autocomplete="off" spellcheck="false" placeholder="Ví dụ: tên xã, phường mới ở ${e(to.name)}…"><input type="hidden" name="tinh" value="${to.slug}"></div>
+<p class="small muted" style="margin:8px 0 0">Kết quả chỉ trong ${e(provMid(to))}. <a href="${provPath(to)}">Hoặc xem toàn bộ ${to.wards.length} xã, phường →</a></p>
+</form>
+<section class="panel">
+<h2 style="margin-top:0">Cách ghi địa chỉ từ 01/07/2025</h2>
+<div class="envelope">Số nhà, tên đường / thôn, ấp<br><i>Tên xã/phường mới</i>, ${e(provMid(to))}<br>Mã bưu chính: <span class="z">5 số của xã/phường mới</span><br>Việt Nam</div>
+<p class="small muted" style="margin:12px 0 0">Không ghi “tỉnh ${e(o.name)}”, không ghi huyện. Mã bưu chính 6 số cũ không còn dùng.</p>
+</section>
+<p class="notice" style="margin-top:20px"><b>Lưu ý:</b> thông tin tỉnh cũ – tỉnh mới lấy theo ${OLD_SOURCE}; mã bưu chính theo Quyết định 2334/QĐ-BKHCN. Trang này không chỉ ra xã/phường mới nào thuộc địa bàn tỉnh ${e(o.name)} cũ. Đây là công cụ tra cứu độc lập — với hồ sơ hành chính hoặc bưu gửi quan trọng, hãy đối chiếu với UBND xã/phường hoặc bưu cục.</p>
+<h2>Câu hỏi thường gặp</h2>
+${faq(qa)}
+</div>
+<h2>Các tỉnh cũ khác</h2>
+<ul class="prov-list">${oldProvinces.filter((x) => x !== o).map((x) => `<li><a href="${oldPath(x)}">${e(x.name)} <span>→ ${e(x.to.name)}</span></a></li>`).join('')}</ul>
+</div>`;
+  return layout({
+    path: oldPath(o), current: 'provinces', body,
+    og: WITH_OG || existsSync(join(DIST, 'og', `${to.slug}.png`)) ? `/og/${to.slug}.png` : '/og/default.png',
+    title: `${o.name} nay thuộc ${toKind} nào? Tra mã bưu chính sau sáp nhập (${to.name})`,
+    description: `Từ 01/07/2025, tỉnh ${o.name} hợp nhất vào ${provMid(to)} (NQ 202/2025/QH15). Cách ghi địa chỉ mới và tra mã bưu chính 5 số theo tên xã, phường mới.`,
+    jsonld: [crumbsLd(crumbs)],
   });
 }
 
@@ -543,7 +617,8 @@ for (const a of [CSS, JS, BATCH_JS]) writeFileSync(join(DIST, 'assets', a.name),
 // Dữ liệu tìm kiếm rút gọn
 const TYPE_IDX = { xa: 0, phuong: 1, 'dac-khu': 2 };
 const pIndex = Object.fromEntries(provinces.map((p, i) => [p.slug, i]));
-const search = { v: BUILD_DATE, p: provinces.map((p) => [p.slug, p.name, p.kind]), w: wards.map((w) => [pIndex[w.province], TYPE_IDX[w.type], w.name, w.code, w.slug]) };
+const search = { v: BUILD_DATE, p: provinces.map((p) => [p.slug, p.name, p.kind]),
+  o: oldProvinces.map((o) => [o.name, pIndex[o.into], o.slug, ...(o.aliases || [])]), w:wards.map((w) => [pIndex[w.province], TYPE_IDX[w.type], w.name, w.code, w.slug]) };
 const searchJson = JSON.stringify(search);
 const DATA_HASH = createHash('sha1').update(searchJson).digest('hex').slice(0, 8);
 write('/data/search.json', searchJson);
@@ -561,6 +636,7 @@ page('/huong-dan-dien-form-quoc-te/', guidePage(), { priority: 0.7 });
 page('/chuyen-doi-hang-loat/', batchPage(), { priority: 0.7 });
 for (const p of provinces) page(provPath(p), provincePage(p), { priority: 0.8 });
 for (const w of wards) page(wardPath(w), wardPage(w), { priority: 0.6 });
+for (const o of oldProvinces) page(oldPath(o), oldProvincePage(o), { priority: 0.6 });
 write('/404.html', notFoundPage());
 
 // sitemap, robots, manifest, service worker, CNAME

@@ -9,6 +9,7 @@ Tra cứu mã bưu chính (zip code) của 3.321 xã, phường, đặc khu thu�
 | Đường dẫn | Nội dung |
 |---|---|
 | `data/postal.json` | **Nguồn dữ liệu duy nhất.** Mỗi dòng là một xã/phường. Mã bưu chính luôn là chuỗi (`"04344"`) |
+| `data/old-provinces.json` | 29 tỉnh cũ → tỉnh mới theo Nghị quyết 202/2025/QH15. Chỉ thông tin cấp tỉnh; site **không** suy ra xã/phường nào thuộc tỉnh cũ |
 | `scripts/validate.mjs` | Kiểm tra dữ liệu: mã đủ 5 số, không có `#VALUE!`, không trùng mã/tên, Unicode NFC… |
 | `scripts/build.mjs` | Sinh trang chủ (vi/en), 34 trang tỉnh, 3.321 trang xã, hướng dẫn, công cụ Excel, sitemap, PWA |
 | `scripts/og.mjs` | Sinh ảnh chia sẻ 1200×630 và icon bằng resvg |
