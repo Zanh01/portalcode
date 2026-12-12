@@ -45,6 +45,10 @@ const provMid = (p) => (p.kind === 'thanh-pho' ? 'thành phố ' : 'tỉnh ') + 
 const wardLabel = (w) => `${WARD_TYPE[w.type].vi} ${w.name}`;
 const wardPath = (w) => `/${w.p.slug}/${w.slug}/`;
 const provPath = (p) => `/${p.slug}/`;
+const provPathEn = (p) => `/en/${p.slug}/`;
+const wardPathEn = (w) => `/en/${w.p.slug}/${w.slug}/`;
+const provEnFull = (p) => (p.kind === 'tinh' ? `${provEn(p)} Province` : provEn(p));
+const enCityOf = (w) => (w.p.kind === 'thanh-pho' ? provEn(w.p) : ascii(w.name));
 const nf = (n) => n.toLocaleString('vi-VN');
 
 // ---- Vùng theo chữ số đầu ----
@@ -108,7 +112,7 @@ function tileMap({ current = null, lang = 'vi' } = {}) {
     const [c, r, label] = TILE_LAYOUT[p.slug];
     const x = c * (W + G), y = r * (H + G);
     const cls = current ? (p.slug === current ? 'current' : 'dim') : '';
-    const href = lang === 'en' ? `/${p.slug}/` : provPath(p);
+    const href = lang === 'en' ? provPathEn(p) : provPath(p);
     const title = lang === 'en' ? `${provEn(p)} — ${p.wards.length} wards/communes` : `${provLabel(p)} — ${p.wards.length} xã/phường`;
     return `<a href="${href}" class="${cls}" aria-label="${e(title)}"><title>${e(title)}</title><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="7" fill="var(--${p.region.id})"/><text x="${x + W / 2}" y="${y + H / 2 + 4}" text-anchor="middle">${e(lang === 'en' ? ascii(label) : label)}</text></a>`;
   }).join('');
@@ -122,7 +126,7 @@ function provinceListByRegion(lang = 'vi') {
     const list = provinces.filter((p) => p.region === r);
     if (!list.length) return '';
     return `<div class="region"><h3><span class="dot" style="background:var(--${r.id})"></span>${lang === 'en' ? r.en : r.vi} <span class="muted small">· ${lang === 'en' ? 'codes start with' : 'mã bắt đầu bằng'} ${r.digits}</span></h3>
-<ul class="prov-list">${list.map((p) => `<li><a href="${provPath(p)}">${e(lang === 'en' ? provEn(p) : provLabel(p))} <span>${p.wards.length}</span></a></li>`).join('')}</ul></div>`;
+<ul class="prov-list">${list.map((p) => `<li><a href="${lang === 'en' ? provPathEn(p) : provPath(p)}">${e(lang === 'en' ? provEn(p) : provLabel(p))} <span>${p.wards.length}</span></a></li>`).join('')}</ul></div>`;
   }).join('');
 }
 
@@ -131,13 +135,21 @@ function wardCard(w) {
   return `<li class="card"><div class="c-top"><button type="button" class="copy-code" data-copy="${w.code}" aria-label="Sao chép mã ${w.code}">${w.code}<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button><span class="tag t-${w.type}">${WARD_TYPE[w.type].vi}</span></div><a class="c-name" href="${wardPath(w)}">${e(wardLabel(w))}</a><span class="c-prov">${e(provLabel(w.p))}</span></li>`;
 }
 
+function wardCardEn(w) {
+  return `<li class="card"><div class="c-top"><button type="button" class="copy-code" data-copy="${w.code}" aria-label="Copy code ${w.code}">${w.code}<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button><span class="tag t-${w.type}">${WARD_TYPE[w.type].en}</span></div><a class="c-name" href="${wardPathEn(w)}" title="${e(wardLabel(w))}">${e(wardEn(w))}</a><span class="c-prov">${e(provEn(w.p))}</span></li>`;
+}
+
 // ---- Layout ----
-function layout({ lang = 'vi', path, title, description, body, jsonld = [], og = '/og/default.png', headerSearch = true, current = '', scripts = [], noindex = false, alternate = null }) {
+function layout({ lang = 'vi', path, title, description, body, jsonld = [], og = '/og/default.png', headerSearch = true, current = '', scripts = [], noindex = false, alt = null }) {
   const url = SITE + path;
   const isEn = lang === 'en';
+  // alt: đường dẫn trang tương ứng ở ngôn ngữ kia (nếu có) → hreflang + nút đổi ngôn ngữ
+  const viPath = alt ? (isEn ? alt : path) : null;
+  const alternate = alt ? [{ lang: 'vi', path: viPath }, { lang: 'en', path: isEn ? path : alt }, { lang: 'x-default', path: viPath }] : null;
+  const switchHref = alt || (isEn ? '/' : '/en/');
   const nav = isEn
-    ? `<a href="/en/" ${current === 'en' ? 'aria-current="page"' : ''}>Search</a><a class="hide-sm" href="/en/#provinces">Provinces</a><a class="hide-sm" href="/en/#how-to">Address format</a><a href="/" hreflang="vi" lang="vi">Tiếng Việt</a>`
-    : `<a class="hide-sm" href="/#tinh-thanh" ${current === 'provinces' ? 'aria-current="page"' : ''}>Tỉnh thành</a><a class="hide-sm" href="/chuyen-doi-hang-loat/" ${current === 'batch' ? 'aria-current="page"' : ''}>Chuyển đổi Excel</a><a class="hide-sm" href="/huong-dan-dien-form-quoc-te/" ${current === 'guide' ? 'aria-current="page"' : ''}>Form quốc tế</a><a href="/en/" hreflang="en" lang="en">EN</a>`;
+    ? `<a href="/en/" ${current === 'en' ? 'aria-current="page"' : ''}>Search</a><a class="hide-sm" href="/en/#provinces">Provinces</a><a class="hide-sm" href="/en/#how-to">Address format</a><a href="${switchHref}" hreflang="vi" lang="vi">Tiếng Việt</a>`
+    : `<a class="hide-sm" href="/#tinh-thanh" ${current === 'provinces' ? 'aria-current="page"' : ''}>Tỉnh thành</a><a class="hide-sm" href="/chuyen-doi-hang-loat/" ${current === 'batch' ? 'aria-current="page"' : ''}>Chuyển đổi Excel</a><a class="hide-sm" href="/huong-dan-dien-form-quoc-te/" ${current === 'guide' ? 'aria-current="page"' : ''}>Form quốc tế</a><a href="${switchHref}" hreflang="en" lang="en">EN</a>`;
   const searchBox = headerSearch
     ? `<div class="top-search search">${I.searchSm}<label class="sr-only" for="hs">${isEn ? 'Search postal code' : 'Tìm mã bưu chính'}</label><input id="hs" class="field" type="search" data-combobox autocomplete="off" spellcheck="false" placeholder="${isEn ? 'Search ward, province or code…' : 'Tìm xã, phường, mã…'}"></div>`
     : '';
@@ -196,7 +208,7 @@ ${body}
 <p style="margin:0 0 6px"><b style="color:var(--ink)">${isEn ? 'Vietnam Postal Code' : 'Mã Bưu Chính Việt Nam'}</b> · ${isEn ? 'Data per Decision 2334/QĐ-BKHCN (24 Aug 2025).' : 'Dữ liệu theo Quyết định 2334/QĐ-BKHCN ngày 24/08/2025.'}</p>
 <p style="margin:0">${isEn ? 'An independent lookup tool, not affiliated with VNPost. Always verify important shipments.' : 'Công cụ tra cứu độc lập, không phải trang của VNPost. Với bưu gửi quan trọng, hãy kiểm tra lại với bưu cục.'} © 2025</p>
 </div>
-<nav aria-label="Footer"><a href="/">Trang chủ</a><a href="/#tinh-thanh">34 tỉnh thành</a><a href="/#tinh-cu">Tỉnh cũ</a><a href="/chuyen-doi-hang-loat/">Chuyển đổi Excel</a><a href="/huong-dan-dien-form-quoc-te/">Điền form quốc tế</a><a href="/en/">English</a></nav>
+<nav aria-label="Footer">${isEn ? `<a href="/en/">Home</a><a href="/en/#provinces">34 provinces</a><a href="/en/#how-to">Address format</a><a href="${switchHref}" hreflang="vi" lang="vi">Tiếng Việt</a>` : `<a href="/">Trang chủ</a><a href="/#tinh-thanh">34 tỉnh thành</a><a href="/#tinh-cu">Tỉnh cũ</a><a href="/chuyen-doi-hang-loat/">Chuyển đổi Excel</a><a href="/huong-dan-dien-form-quoc-te/">Điền form quốc tế</a><a href="${switchHref}" hreflang="en" lang="en">English</a>`}</nav>
 </div></footer>
 <script src="${JS.url}" defer></script>
 ${scripts.map((s) => `<script src="${s}" defer></script>`).join('\n')}
@@ -295,7 +307,7 @@ ${faq([
     lang, path: isEn ? '/en/' : '/', headerSearch: false, current: isEn ? 'en' : 'home', jsonld,
     title: isEn ? 'Vietnam Postal Code (ZIP Code) Lookup 2025 — 34 Provinces' : 'Tra Cứu Mã Bưu Chính Việt Nam 2025 — Zip Code 34 Tỉnh Thành Mới',
     description: isEn ? 'Look up the 5-digit Vietnam postal code (ZIP code) for all 3,321 wards and communes of the 34 provinces after the 2025 merger. How to fill Vietnamese addresses on international forms.' : 'Tra cứu mã bưu chính, zip code 5 số của 3.321 xã, phường, đặc khu thuộc 34 tỉnh thành mới theo Quyết định 2334/QĐ-BKHCN. Gõ không dấu, bấm để sao chép.',
-    alternate: [{ lang: 'vi', path: '/' }, { lang: 'en', path: '/en/' }, { lang: 'x-default', path: '/' }],
+    alt: isEn ? '/' : '/en/',
     body,
   });
 }
@@ -368,7 +380,7 @@ ${keys.map((k) => `<h2 class="letter-h" id="chu-${e(k)}">${k}</h2><ul class="car
 <ul class="prov-list">${provinces.filter((x) => x !== p).map((x) => `<li><a href="${provPath(x)}">${e(provLabel(x))} <span>${x.wards.length}</span></a></li>`).join('')}</ul>
 </div>`;
   return layout({
-    path: provPath(p), current: 'provinces', body,
+    path: provPath(p), alt: provPathEn(p), current: 'provinces', body,
     og: WITH_OG ? `/og/${p.slug}.png` : '/og/default.png',
     title: p.formerly.length
       ? `Mã bưu chính ${p.name} mới sau sáp nhập (gồm ${p.formerly.map((o) => o.name).join(', ')} cũ)`
@@ -437,7 +449,7 @@ function wardPage(w) {
   const num = (c) => parseInt(c, 10);
   const nearby = p.wards.filter((x) => x !== w).sort((a, b) => Math.abs(num(a.code) - num(w.code)) - Math.abs(num(b.code) - num(w.code))).slice(0, 8);
   const odd = w.code.length !== 5;
-  const enCity = p.kind === 'thanh-pho' ? provEn(p) : ascii(w.name);
+  const enCity = enCityOf(w);
   const body = `<div class="wrap">
 ${crumbsHtml(crumbs)}
 <div class="ward-head">
@@ -485,7 +497,7 @@ ${faq([
 ])}
 </div>`;
   return layout({
-    path: wardPath(w), body,
+    path: wardPath(w), alt: wardPathEn(w), body,
     og: WITH_OG ? `/og/${p.slug}/${w.slug}.png` : (existsSync(join(DIST, 'og', `${p.slug}.png`)) ? `/og/${p.slug}.png` : '/og/default.png'),
     title: `Mã bưu chính ${wardLabel(w)}, ${provLabel(p)}: ${w.code} — Zip code 2025`,
     description: `Mã bưu chính (zip code) ${wardLabel(w)}, ${provFull(p)} là ${w.code} theo QĐ 2334/QĐ-BKHCN. Cách ghi địa chỉ, điền form quốc tế và mã các xã, phường lân cận.`,
@@ -493,6 +505,137 @@ ${faq([
       '@context': 'https://schema.org', '@type': 'Place', name: `${wardLabel(w)}, ${provFull(p)}`, url: SITE + wardPath(w),
       address: { '@type': 'PostalAddress', addressLocality: wardLabel(w), addressRegion: provFull(p), postalCode: w.code, addressCountry: 'VN' },
       containedInPlace: { '@type': 'AdministrativeArea', name: provFull(p), url: SITE + provPath(p) },
+    }],
+  });
+}
+
+// ---- Trang tiếng Anh: tỉnh + xã/phường (cùng dữ liệu chính thức, không thêm dữ liệu mới) ----
+function provincePageEn(p) {
+  const sorted = [...p.wards].sort((a, b) => ascii(a.name).localeCompare(ascii(b.name), 'en'));
+  const groups = new Map();
+  for (const w of sorted) {
+    const k = ascii(w.name[0]).toUpperCase();
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(w);
+  }
+  const keys = [...groups.keys()];
+  const crumbs = [{ name: 'Home', path: '/en/' }, { name: provEn(p), path: provPathEn(p) }];
+  const typeSummary = [['phuong', 'ward'], ['xa', 'commune'], ['dac-khu', 'special zone']].filter(([k]) => p.counts[k]).map(([k, l]) => `${p.counts[k]} ${l}${p.counts[k] > 1 ? 's' : ''}`).join(', ');
+  const isCity = p.kind === 'thanh-pho';
+  const body = `<div class="wrap">
+${crumbsHtml(crumbs)}
+<div class="prov-layout">
+<div class="prov-main">
+<h1>${e(provEnFull(p))} postal codes (ZIP codes)</h1>
+<p class="lead muted">${e(provEnFull(p))}, Vietnam has <b>${p.wards.length}</b> wards, communes and special zones (${typeSummary}). Their 5-digit postal codes run from <b class="code">${p.minCode}</b> to <b class="code">${p.maxCode}</b>. There is no single ZIP code for the whole ${isCity ? 'city' : 'province'}: use the code of your ward or commune. Click a code to copy.</p>
+${p.formerly.length ? `<p class="notice">Since 1 July 2025, ${e(provEnFull(p))} also covers the former ${p.formerly.map((o) => e(ascii(o.name))).join(', ')} province${p.formerly.length > 1 ? 's' : ''} (Resolution 202/2025/QH15). Addresses there now use <b>${e(provEnState(p))}</b> and the new ward or commune name.</p>` : ''}
+<section class="panel" style="margin:16px 0">
+<h2 style="margin-top:0">Filling in an international form</h2>
+${formTable([
+  ['Address line 1', null, 'House number and street name'],
+  ['Address line 2', null, 'Your ward or commune, e.g. ' + e(wardEn(sorted[0]))],
+  ['City', isCity ? provEn(p) : null, isCity ? null : 'Your ward or commune name (no district)'],
+  ['State / Province', provEnState(p), null],
+  ['ZIP / Postal code', null, 'The 5-digit code of your ward or commune, listed below'],
+  ['Country', 'Vietnam', null],
+], 'en')}
+<p class="small muted" style="margin:10px 0 0">Open your ward below for a fully filled-in version. <a href="/en/#how-to">More on Vietnamese address format</a>.</p>
+</section>
+<div class="stats">
+<div class="stat"><b>${p.wards.length}</b><span>wards, communes, special zones</span></div>
+<div class="stat"><b>${p.prefixes.join(' · ')}</b><span>code prefixes</span></div>
+<div class="stat"><b>${p.counts.phuong}</b><span>wards</span></div>
+<div class="stat"><b>${p.counts.xa}</b><span>communes</span></div>
+</div>
+<div class="filter-local search">${I.searchSm}<label class="sr-only" for="lf">Filter in ${e(provEn(p))}</label><input id="lf" class="field" type="search" data-local-filter="wardGroups" data-count="lfCount" autocomplete="off" placeholder="Filter ${p.wards.length} wards in ${e(provEn(p))}…"><button type="button" class="clear-btn" aria-label="Clear" onclick="var i=this.previousElementSibling;i.value='';i.dispatchEvent(new Event('input'))">×</button></div>
+<p class="small muted" id="lfCount" aria-live="polite"></p>
+<nav class="letters" aria-label="By letter">${keys.map((k) => `<a href="#letter-${k}">${k}</a>`).join('')}</nav>
+<div id="wardGroups">
+${keys.map((k) => `<h2 class="letter-h" id="letter-${k}">${k}</h2><ul class="cards">${groups.get(k).map(wardCardEn).join('')}</ul>`).join('\n')}
+</div>
+</div>
+<aside class="prov-aside" aria-label="Map">${tileMap({ current: p.slug, lang: 'en' })}</aside>
+</div>
+<h2>Other provinces and cities</h2>
+<ul class="prov-list">${provinces.filter((x) => x !== p).map((x) => `<li><a href="${provPathEn(x)}">${e(provEn(x))} <span>${x.wards.length}</span></a></li>`).join('')}</ul>
+</div>`;
+  return layout({
+    lang: 'en', path: provPathEn(p), alt: provPath(p), body,
+    og: WITH_OG ? `/og/${p.slug}.png` : '/og/default.png',
+    title: `${provEn(p)} ZIP Code & Postal Codes — ${p.wards.length} Wards, Vietnam 2025`,
+    description: `5-digit postal codes (ZIP codes) for all ${p.wards.length} wards and communes of ${provEnFull(p)}, Vietnam (${p.minCode}–${p.maxCode}), per Decision 2334/QĐ-BKHCN. How to fill in the State, City and ZIP fields.`,
+    jsonld: [crumbsLd(crumbs), {
+      '@context': 'https://schema.org', '@type': 'AdministrativeArea', name: provEnFull(p), alternateName: provFull(p),
+      containedInPlace: { '@type': 'Country', name: 'Vietnam' }, url: SITE + provPathEn(p), inLanguage: 'en',
+    }],
+  });
+}
+
+function wardPageEn(w) {
+  const p = w.p;
+  const crumbs = [{ name: 'Home', path: '/en/' }, { name: provEn(p), path: provPathEn(p) }, { name: wardEn(w), path: wardPathEn(w) }];
+  const num = (c) => parseInt(c, 10);
+  const nearby = p.wards.filter((x) => x !== w).sort((a, b) => Math.abs(num(a.code) - num(w.code)) - Math.abs(num(b.code) - num(w.code))).slice(0, 8);
+  const odd = w.code.length !== 5;
+  const enCity = enCityOf(w);
+  const oneLine = `${wardEn(w)}, ${p.kind === 'thanh-pho' ? provEn(p) : provEnState(p)} ${w.code}, Vietnam`;
+  const body = `<div class="wrap">
+${crumbsHtml(crumbs)}
+<div class="ward-head">
+<div>
+<h1>${e(wardEn(w))}, ${e(provEn(p))} ZIP code: ${w.code}</h1>
+<p class="lead muted">The postal code (ZIP code) of <b>${e(wardEn(w))}</b> (<span lang="vi">${e(wardLabel(w))}</span>), ${e(provEnFull(p))}, Vietnam is <b class="code" style="color:var(--red-ink)">${w.code}</b>, per Decision 2334/QĐ-BKHCN of 24 August 2025.</p>
+${odd ? `<p class="notice">⚠ This code has ${w.code.length} digits instead of the standard 5. It is the code in the current official list; check with the post office before sending anything important.</p>` : ''}
+</div>
+<div class="stamp"><div class="stamp-inner">
+<div class="s-label">ZIP · Postal code</div>
+<div class="s-code">${w.code}</div>
+<div class="actions"><button type="button" class="btn btn-primary" data-copy="${w.code}">${I.copy}Copy code</button><button type="button" class="btn" data-share="${e(wardEn(w))}, ${e(provEn(p))} postal code: ${w.code}">${I.share}Share</button></div>
+</div></div>
+</div>
+
+<div class="two-col" style="margin-top:28px">
+<section class="panel">
+<h2 style="margin-top:0">Filling in an international form</h2>
+${formTable([
+  ['Address line 1', null, 'House number and street name'],
+  ['Address line 2', wardEn(w), null],
+  ['City', enCity, null],
+  ['State / Province', provEnState(p), null],
+  ['ZIP / Postal code', w.code, null],
+  ['Country', 'Vietnam', null],
+], 'en')}
+<p class="small muted" style="margin:10px 0 0">Leave any “District” field empty: Vietnam abolished districts on 1 July 2025.</p>
+<button type="button" class="mini-copy" style="margin:10px 0 0" data-copy="${e(oneLine)}">Copy as one line</button>
+</section>
+<section class="panel">
+<h2 style="margin-top:0">On an envelope <span class="muted small">(Vietnamese format)</span></h2>
+<div class="envelope" lang="vi">Recipient name<br>House number, street<br>${e(wardLabel(w))}, ${e(provFull(p))}<br>Mã bưu chính: <span class="z">${w.code}</span><br>VIETNAM</div>
+<p class="small muted" style="margin:12px 0 0">Diacritics are optional: “${e(wardEn(w))}, ${e(provEnState(p))}” is understood as well.</p>
+</section>
+</div>
+
+<h2>Postal codes near ${e(wardEn(w))}</h2>
+<ul class="cards">${nearby.map(wardCardEn).join('')}</ul>
+<p style="margin-top:16px"><a class="btn" href="${provPathEn(p)}">All ${p.wards.length} wards and communes of ${e(provEn(p))} →</a></p>
+
+<h2>FAQ</h2>
+${faq([
+  [`What is the ZIP code of ${e(wardEn(w))}?`, `The postal code of ${e(wardEn(w))}, ${e(provEnFull(p))}, Vietnam is <b class="code">${w.code}</b>.`],
+  [`What do I enter as State and City?`, `State/Province: “${e(provEnState(p))}”. City: “${e(enCity)}”. Address line 2: “${e(wardEn(w))}”.`],
+  ['Which district is it in?', 'None. Since 1 July 2025 Vietnam has only provinces/cities and wards/communes, so leave the District field empty.'],
+  [`How many wards does ${e(provEn(p))} have?`, `${e(provEnFull(p))} has ${p.wards.length} wards, communes and special zones. <a href="${provPathEn(p)}">See the full list</a>.`],
+])}
+</div>`;
+  return layout({
+    lang: 'en', path: wardPathEn(w), alt: wardPath(w), body,
+    og: WITH_OG ? `/og/${p.slug}/${w.slug}.png` : (existsSync(join(DIST, 'og', `${p.slug}.png`)) ? `/og/${p.slug}.png` : '/og/default.png'),
+    title: `${wardEn(w)}, ${provEn(p)} ZIP Code: ${w.code} — Vietnam Postal Code`,
+    description: `The ZIP code (postal code) of ${wardEn(w)}, ${provEnFull(p)}, Vietnam is ${w.code} (Decision 2334/QĐ-BKHCN). Ready-to-copy address fields for international forms.`,
+    jsonld: [crumbsLd(crumbs), {
+      '@context': 'https://schema.org', '@type': 'Place', name: `${wardEn(w)}, ${provEnFull(p)}`, url: SITE + wardPathEn(w),
+      address: { '@type': 'PostalAddress', addressLocality: wardEn(w), addressRegion: provEnState(p), postalCode: w.code, addressCountry: 'VN' },
+      containedInPlace: { '@type': 'AdministrativeArea', name: provEnFull(p), url: SITE + provPathEn(p) },
     }],
   });
 }
@@ -636,6 +779,8 @@ page('/huong-dan-dien-form-quoc-te/', guidePage(), { priority: 0.7 });
 page('/chuyen-doi-hang-loat/', batchPage(), { priority: 0.7 });
 for (const p of provinces) page(provPath(p), provincePage(p), { priority: 0.8 });
 for (const w of wards) page(wardPath(w), wardPage(w), { priority: 0.6 });
+for (const p of provinces) page(provPathEn(p), provincePageEn(p), { priority: 0.7 });
+for (const w of wards) page(wardPathEn(w), wardPageEn(w), { priority: 0.5 });
 for (const o of oldProvinces) page(oldPath(o), oldProvincePage(o), { priority: 0.6 });
 write('/404.html', notFoundPage());
 

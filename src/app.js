@@ -295,7 +295,9 @@
   };
 
   /* ---------- Rendering ---------- */
-  function wardUrl(w) { return (LANG === 'en' ? '/' : '/') + w.p.slug + '/' + w.slug + '/'; }
+  var BASE = LANG === 'en' ? '/en/' : '/';
+  function provUrl(p) { return BASE + p.slug + '/'; }
+  function wardUrl(w) { return BASE + w.p.slug + '/' + w.slug + '/'; }
   function provLabel(p) { return LANG === 'en' ? (EN_PROVINCE[p.slug] || p.en) : (p.kind === 'thanh-pho' ? 'TP. ' : 'Tỉnh ') + p.name; }
   function wardLabel(w) { return LANG === 'en' ? foldCase(w.name) + ' ' + TYPE_EN[w.t] : T.types[w.t] + ' ' + w.name; }
 
@@ -580,7 +582,7 @@
             box.innerHTML = T.locFound + ' <a href="' + wardUrl(m.ward) + '"><b>' + esc(wardLabel(m.ward)) + ', ' + esc(provLabel(m.ward.p)) + '</b></a> — <button type="button" class="copy-code" style="font-size:1.1rem" data-copy="' + esc(m.ward.code) + '">' + esc(m.ward.code) + '</button><br><span class="small muted">' + T.locCheck + '</span>';
             track('locate_success');
           } else if (m.province) {
-            box.innerHTML = T.locProv + ' <a href="/' + m.province.slug + '/">' + esc(provLabel(m.province)) + '</a>';
+            box.innerHTML = T.locProv + ' <a href="' + provUrl(m.province) + '">' + esc(provLabel(m.province)) + '</a>';
           } else box.textContent = T.locFail;
         }).catch(function () { box.textContent = T.locFail; }).finally(function () { btn.disabled = false; });
       }, function (err) { box.textContent = err.code === 1 ? T.locDenied : T.locFail; btn.disabled = false; }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
