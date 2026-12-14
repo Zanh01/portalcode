@@ -359,6 +359,11 @@ ${crumbsHtml(crumbs)}
 <div class="prov-layout">
 <div class="prov-main">
 <h1>Mã bưu chính ${e(provFull(p))}</h1>
+<section class="panel quick-answer" aria-label="Trả lời nhanh">
+<p style="margin:0 0 10px"><b>${e(provFull(p))} không có một mã bưu chính (zip code) chung cho cả ${p.kind === 'thanh-pho' ? 'thành phố' : 'tỉnh'}.</b> Mỗi xã, phường có mã 5 số riêng; ở ${e(p.name)}, mã bắt đầu bằng <b class="code">${p.prefixes.join(', ')}</b>. Gõ tên xã/phường của bạn để lấy mã:</p>
+<div class="filter-local search">${I.searchSm}<label class="sr-only" for="lf">Lọc trong ${e(provLabel(p))}</label><input id="lf" class="field" type="search" data-local-filter="wardGroups" data-count="lfCount" autocomplete="off" placeholder="Gõ tên xã, phường ở ${e(p.name)}…"><button type="button" class="clear-btn" aria-label="Xoá" onclick="var i=this.previousElementSibling;i.value='';i.dispatchEvent(new Event('input'))">×</button></div>
+<p class="small muted" id="lfCount" aria-live="polite" style="margin:6px 0 0"></p>
+</section>
 <p class="lead muted">${e(provFull(p))} có <b>${p.wards.length}</b> đơn vị hành chính cấp xã (${typeSummary}), mã bưu chính từ <b class="code">${p.minCode}</b> đến <b class="code">${p.maxCode}</b>. Bấm vào mã để sao chép.</p>
 ${p.formerly.length ? `<p class="notice">Từ 01/07/2025, ${e(provMid(p))} gồm cả địa bàn ${joinVi(p.formerly.map((o) => `<a href="${oldPath(o)}">tỉnh ${e(o.name)}</a>`))} trước đây (${OLD_SOURCE}). Địa chỉ ở các tỉnh cũ này nay ghi <b>${e(provMid(p))}</b> và tên xã/phường mới.</p>` : ''}
 <div class="stats">
@@ -367,8 +372,6 @@ ${p.formerly.length ? `<p class="notice">Từ 01/07/2025, ${e(provMid(p))} gồm
 <div class="stat"><b>${p.counts.phuong}</b><span>phường</span></div>
 <div class="stat"><b>${p.counts.xa}</b><span>xã</span></div>
 </div>
-<div class="filter-local search">${I.searchSm}<label class="sr-only" for="lf">Lọc trong ${e(provLabel(p))}</label><input id="lf" class="field" type="search" data-local-filter="wardGroups" data-count="lfCount" autocomplete="off" placeholder="Lọc ${p.wards.length} xã, phường trong ${e(p.name)}…"><button type="button" class="clear-btn" aria-label="Xoá" onclick="var i=this.previousElementSibling;i.value='';i.dispatchEvent(new Event('input'))">×</button></div>
-<p class="small muted" id="lfCount" aria-live="polite"></p>
 <nav class="letters" aria-label="Theo chữ cái">${keys.map((k) => `<a href="#chu-${encodeURIComponent(k)}">${k}</a>`).join('')}</nav>
 <div id="wardGroups">
 ${keys.map((k) => `<h2 class="letter-h" id="chu-${e(k)}">${k}</h2><ul class="cards">${groups.get(k).map(wardCard).join('')}</ul>`).join('\n')}
@@ -528,6 +531,8 @@ ${crumbsHtml(crumbs)}
 <div class="prov-main">
 <h1>${e(provEnFull(p))} postal codes (ZIP codes)</h1>
 <p class="lead muted">${e(provEnFull(p))}, Vietnam has <b>${p.wards.length}</b> wards, communes and special zones (${typeSummary}). Their 5-digit postal codes run from <b class="code">${p.minCode}</b> to <b class="code">${p.maxCode}</b>. There is no single ZIP code for the whole ${isCity ? 'city' : 'province'}: use the code of your ward or commune. Click a code to copy.</p>
+<div class="filter-local search">${I.searchSm}<label class="sr-only" for="lf">Filter in ${e(provEn(p))}</label><input id="lf" class="field" type="search" data-local-filter="wardGroups" data-count="lfCount" autocomplete="off" placeholder="Filter ${p.wards.length} wards in ${e(provEn(p))}…"><button type="button" class="clear-btn" aria-label="Clear" onclick="var i=this.previousElementSibling;i.value='';i.dispatchEvent(new Event('input'))">×</button></div>
+<p class="small muted" id="lfCount" aria-live="polite"></p>
 ${p.formerly.length ? `<p class="notice">Since 1 July 2025, ${e(provEnFull(p))} also covers the former ${p.formerly.map((o) => e(ascii(o.name))).join(', ')} province${p.formerly.length > 1 ? 's' : ''} (Resolution 202/2025/QH15). Addresses there now use <b>${e(provEnState(p))}</b> and the new ward or commune name.</p>` : ''}
 <section class="panel" style="margin:16px 0">
 <h2 style="margin-top:0">Filling in an international form</h2>
@@ -547,8 +552,6 @@ ${formTable([
 <div class="stat"><b>${p.counts.phuong}</b><span>wards</span></div>
 <div class="stat"><b>${p.counts.xa}</b><span>communes</span></div>
 </div>
-<div class="filter-local search">${I.searchSm}<label class="sr-only" for="lf">Filter in ${e(provEn(p))}</label><input id="lf" class="field" type="search" data-local-filter="wardGroups" data-count="lfCount" autocomplete="off" placeholder="Filter ${p.wards.length} wards in ${e(provEn(p))}…"><button type="button" class="clear-btn" aria-label="Clear" onclick="var i=this.previousElementSibling;i.value='';i.dispatchEvent(new Event('input'))">×</button></div>
-<p class="small muted" id="lfCount" aria-live="polite"></p>
 <nav class="letters" aria-label="By letter">${keys.map((k) => `<a href="#letter-${k}">${k}</a>`).join('')}</nav>
 <div id="wardGroups">
 ${keys.map((k) => `<h2 class="letter-h" id="letter-${k}">${k}</h2><ul class="cards">${groups.get(k).map(wardCardEn).join('')}</ul>`).join('\n')}

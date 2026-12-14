@@ -159,7 +159,9 @@
         (d.olds || []).forEach(function (o) { o.keys.forEach(function (k) { if (k.length > hitKey.length && padded.indexOf(' ' + k + ' ') >= 0) { hit = o; hitKey = k; } }); });
         if (hit) {
           var rest = padded.replace(' ' + hitKey + ' ', ' ').trim();
-          var merged = { old: hit.name, to: (hit.prov.kind === 'thanh-pho' ? 'TP. ' : 'tỉnh ') + hit.prov.name };
+          var merged = LANG === 'en'
+            ? { old: foldCase(hit.name), to: hit.prov.en + (EN_PROVINCE[hit.prov.slug] ? '' : ' province') }
+            : { old: hit.name, to: (hit.prov.kind === 'thanh-pho' ? 'TP. ' : 'tỉnh ') + hit.prov.name };
           var res;
           if (rest) res = this.search(rest, { province: hit.prov.slug, noFuzzy: true });
           else {
