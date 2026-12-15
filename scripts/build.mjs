@@ -530,9 +530,12 @@ ${crumbsHtml(crumbs)}
 <div class="prov-layout">
 <div class="prov-main">
 <h1>${e(provEnFull(p))} postal codes (ZIP codes)</h1>
-<p class="lead muted">${e(provEnFull(p))}, Vietnam has <b>${p.wards.length}</b> wards, communes and special zones (${typeSummary}). Their 5-digit postal codes run from <b class="code">${p.minCode}</b> to <b class="code">${p.maxCode}</b>. There is no single ZIP code for the whole ${isCity ? 'city' : 'province'}: use the code of your ward or commune. Click a code to copy.</p>
+<section class="panel quick-answer" aria-label="Quick answer">
+<p style="margin:0 0 10px"><b>${e(provEnFull(p))} has no single postal code (ZIP code) for the whole ${isCity ? 'city' : 'province'}.</b> Each ward or commune has its own 5-digit code; in ${e(p.name)} codes start with <b class="code">${p.prefixes.join(', ')}</b>. Type your ward or commune name to find its code:</p>
 <div class="filter-local search">${I.searchSm}<label class="sr-only" for="lf">Filter in ${e(provEn(p))}</label><input id="lf" class="field" type="search" data-local-filter="wardGroups" data-count="lfCount" autocomplete="off" placeholder="Filter ${p.wards.length} wards in ${e(provEn(p))}…"><button type="button" class="clear-btn" aria-label="Clear" onclick="var i=this.previousElementSibling;i.value='';i.dispatchEvent(new Event('input'))">×</button></div>
 <p class="small muted" id="lfCount" aria-live="polite"></p>
+</section>
+<p class="lead muted">${e(provEnFull(p))}, Vietnam has <b>${p.wards.length}</b> wards, communes and special zones (${typeSummary}). Their 5-digit postal codes run from <b class="code">${p.minCode}</b> to <b class="code">${p.maxCode}</b>. There is no single ZIP code for the whole ${isCity ? 'city' : 'province'}: use the code of your ward or commune. Click a code to copy.</p>
 ${p.formerly.length ? `<p class="notice">Since 1 July 2025, ${e(provEnFull(p))} also covers the former ${p.formerly.map((o) => e(ascii(o.name))).join(', ')} province${p.formerly.length > 1 ? 's' : ''} (Resolution 202/2025/QH15). Addresses there now use <b>${e(provEnState(p))}</b> and the new ward or commune name.</p>` : ''}
 <section class="panel" style="margin:16px 0">
 <h2 style="margin-top:0">Filling in an international form</h2>
